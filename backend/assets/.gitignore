@@ -1,3 +1,9 @@
-# Generated UI embed tree (from frontend/build). Keep EMBED_PLACEHOLDER for go:embed.
+# Generated UI embed tree (from frontend/build). Keep EMBED_PLACEHOLDER for go:embed,
+# plus the crawler templates: the sitemap handlers read them from the embedded FS,
+# so a clean checkout needs them present for `go test ./...` to exercise the real
+# assets (the full build regenerates/overwrites them from frontend/build).
 frontend/*
 !frontend/EMBED_PLACEHOLDER
+!frontend/robots.txt
+!frontend/sitemap.xml
+!frontend/sitemap-index.xml
