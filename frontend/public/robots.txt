@@ -7,5 +7,5 @@ Disallow: /build/
 Disallow: /node_modules/
 
 # Sitemap location
-Sitemap: https://starlight-ai.freemyip.com/sitemap.xml
+Sitemap: https://starlight.local/sitemap.xml
 

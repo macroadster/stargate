@@ -920,6 +920,14 @@ func setupRoutes(ctx context.Context, mux *http.ServeMux, container *container.C
 	// Serve frontend files from embedded FS
 	frontendFS, _ := fs.Sub(frontendAssets, "assets/frontend")
 
+	// Crawler files carry absolute URLs, so render them per request instead of
+	// shipping the build machine's hostname. The same binary is reachable via
+	// the k8s ingress and the public tunnel, which have different origins.
+	sitemapHandler := handlers.NewSitemapHandler(frontendFS)
+	mux.HandleFunc("/sitemap.xml", sitemapHandler.HandleSitemap)
+	mux.HandleFunc("/sitemap-index.xml", sitemapHandler.HandleSitemapIndex)
+	mux.HandleFunc("/robots.txt", sitemapHandler.HandleRobots)
+
 	// serveFrontendFile serves one embedded file with a cache policy that
 	// matches the file kind. Vite emits content-hashed filenames under
 	// /assets/, so those are immutable for a year; index.html and every

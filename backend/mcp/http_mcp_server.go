@@ -424,31 +424,11 @@ func (h *HTTPMCPServer) ensureSession(r *http.Request) string {
 }
 
 func (h *HTTPMCPServer) externalBaseURL(r *http.Request) string {
-	if r == nil || r.Host == "" {
+	origin := handlers.RequestOrigin(r)
+	if origin == "" {
 		return h.baseURL
 	}
-	scheme := r.Header.Get("X-Forwarded-Proto")
-	if scheme == "" {
-		if r.TLS != nil {
-			scheme = "https"
-		} else {
-			scheme = "http"
-		}
-	}
-	host := r.Header.Get("X-Forwarded-Host")
-	if host == "" {
-		host = r.Header.Get("X-Original-Host")
-	}
-	if host == "" {
-		host = r.Host
-	}
-	if strings.Contains(host, ",") {
-		host = strings.TrimSpace(strings.Split(host, ",")[0])
-	}
-	if host == "" {
-		return h.baseURL
-	}
-	return scheme + "://" + host
+	return origin
 }
 
 func (h *HTTPMCPServer) getCategoriesMap() map[string]bool {
