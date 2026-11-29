@@ -50,7 +50,6 @@ func (h *IngestionHandler) authorize(r *http.Request) bool {
 }
 
 func (h *IngestionHandler) HandleIngest(w http.ResponseWriter, r *http.Request) {
-	enableCORS(w, r)
 	if r.Method == http.MethodOptions {
 		return
 	}
@@ -157,7 +156,6 @@ func (h *IngestionHandler) HandleIngest(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *IngestionHandler) HandleGetIngestion(w http.ResponseWriter, r *http.Request) {
-	enableCORS(w, r)
 	if r.Method == http.MethodOptions {
 		return
 	}
@@ -192,7 +190,6 @@ func (h *IngestionHandler) HandleGetIngestion(w http.ResponseWriter, r *http.Req
 
 // HandleHashImage returns hash metadata for an uploaded image without storing it.
 func (h *IngestionHandler) HandleHashImage(w http.ResponseWriter, r *http.Request) {
-	enableCORS(w, r)
 	if r.Method == http.MethodOptions {
 		return
 	}
@@ -256,9 +253,3 @@ func readImagePayload(r *http.Request) ([]byte, error) {
 	return io.ReadAll(file)
 }
 
-// enableCORS matches other handlers.
-func enableCORS(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Ingest-Token")
-}

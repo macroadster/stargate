@@ -49,7 +49,6 @@ func NewBitcoinAPIWithClient(client *BitcoinNodeClient) *BitcoinAPI {
 
 // HandleHealth handles the health check endpoint
 func (api *BitcoinAPI) HandleHealth(w http.ResponseWriter, r *http.Request) {
-	EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -136,7 +135,6 @@ func (api *BitcoinAPI) HandleHealth(w http.ResponseWriter, r *http.Request) {
 
 // HandleInfo handles the API info endpoint
 func (api *BitcoinAPI) HandleInfo(w http.ResponseWriter, r *http.Request) {
-	EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -154,7 +152,6 @@ func (api *BitcoinAPI) HandleInfo(w http.ResponseWriter, r *http.Request) {
 // HandleScanTransaction handles scanning a Bitcoin transaction
 func (api *BitcoinAPI) HandleScanTransaction(w http.ResponseWriter, r *http.Request) {
 	log.Printf("handleScanTransaction called")
-	EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -286,7 +283,6 @@ func (api *BitcoinAPI) HandleScanTransaction(w http.ResponseWriter, r *http.Requ
 
 // HandleScanImage handles scanning a directly uploaded image
 func (api *BitcoinAPI) HandleScanImage(w http.ResponseWriter, r *http.Request) {
-	EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -388,7 +384,6 @@ func (api *BitcoinAPI) HandleScanImage(w http.ResponseWriter, r *http.Request) {
 // that processes entire blocks in one request and automatically updates inscriptions.json,
 // but requires direct filesystem access to the shared blocks directory.
 func (api *BitcoinAPI) HandleBlockScan(w http.ResponseWriter, r *http.Request) {
-	EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -592,7 +587,6 @@ func (api *BitcoinAPI) HandleBlockScan(w http.ResponseWriter, r *http.Request) {
 
 // HandleExtract handles message extraction from steganographic images
 func (api *BitcoinAPI) HandleExtract(w http.ResponseWriter, r *http.Request) {
-	EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -680,7 +674,6 @@ func (api *BitcoinAPI) HandleExtract(w http.ResponseWriter, r *http.Request) {
 
 // HandleGetTransaction handles getting transaction details
 func (api *BitcoinAPI) HandleGetTransaction(w http.ResponseWriter, r *http.Request) {
-	EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -738,10 +731,3 @@ func (api *BitcoinAPI) HandleGetTransaction(w http.ResponseWriter, r *http.Reque
 }
 
 // GetBitcoinClient returns the underlying Bitcoin client
-
-// EnableCORS enables CORS headers
-func EnableCORS(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-}

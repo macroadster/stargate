@@ -31,7 +31,6 @@ func isSyntheticStegoContract(contract bitcoin.SmartContractData) bool {
 
 // HandleStegoCallback ingests scan results from the Python scanner instead of filesystem writes.
 func (api *DataAPI) HandleStegoCallback(w http.ResponseWriter, r *http.Request) {
-	api.EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}

@@ -639,6 +639,7 @@ func runHTTPServer(ctx context.Context, allStores *storage.AllStores, ipfsClient
 	httpMCPServer.SetChainBackend(chainRuntime.Backend)
 	actionLimiter := middleware.NewActionLimiterFromEnv()
 	httpMCPServer.SetActionLimiter(actionLimiter)
+	publicRateLimiter := middleware.LoadPublicRateLimiter()
 
 	// Set the smart contract handler with the store
 	container.SetSmartContractHandler(store)
@@ -714,7 +715,9 @@ func runHTTPServer(ctx context.Context, allStores *storage.AllStores, ipfsClient
 		middleware.Logging(
 			middleware.SecurityHeaders(
 				middleware.CORS(
-					middleware.Timeout(30 * time.Second)(routes),
+					middleware.PublicRateLimit(publicRateLimiter)(
+						middleware.Timeout(30 * time.Second)(routes),
+					),
 				)),
 		),
 	)

@@ -30,6 +30,16 @@ config print).
 | `STARGATE_METRICS` | `false` | `/metrics` |
 | `STARGATE_PPROF` | `false` | |
 | `STARGATE_ACTION_RATE_LIMIT` | on | `off` disables claim/submit limiter |
+| `STARGATE_RATE_LIMIT` | on | `off` disables public edge rate limiting |
+| `STARGATE_RATE_LIMIT_DEFAULT_RPS` | `20` | Public-route token bucket (per IP) |
+| `STARGATE_RATE_LIMIT_DEFAULT_BURST` | `60` | Public-route burst |
+| `STARGATE_RATE_LIMIT_SCAN_RPS` | `2` | `/bitcoin/v1/scan/*` + `/bitcoin/v1/extract` token bucket |
+| `STARGATE_RATE_LIMIT_SCAN_BURST` | `6` | Scan burst |
+| `STARGATE_RATE_LIMIT_STREAM_RPS` | `10` | SSE attempt bucket (`/mcp/chat/stream`, `/mcp/events`) |
+| `STARGATE_RATE_LIMIT_STREAM_BURST` | `20` | SSE attempt burst |
+| `STARGATE_RATE_LIMIT_STREAM_MAX` | `2` | Max concurrent SSE streams per IP |
+| `STARGATE_TRUST_PROXY` | unset | `true` honors `X-Forwarded-For` for per-IP rate limiting (set only behind a trusted ingress) |
+| `STARGATE_CORS_ORIGINS` | unset | Comma-separated extra trusted origins (exact, e.g. `https://app.example.com`). Appended to defaults (`localhost:3001`, `starlight.local`, `starlight-ai.freemyip.com`); only allowlisted origins get echo + credentials |
 | `STARGATE_ENABLE_FUNDING_SYNC` | unset/false | Optional Merkle refresh; PSBT + block monitor is primary |
 
 API keys are issued by `POST /api/auth/challenge` + `POST /api/auth/verify`.

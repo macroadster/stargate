@@ -194,16 +194,8 @@ func (api *DataAPI) listAvailableBlockHeights() []int64 {
 	return out
 }
 
-// EnableCORS enables CORS headers
-func (api *DataAPI) EnableCORS(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-}
-
 // HandleGetBlockData handles getting comprehensive block data
 func (api *DataAPI) HandleGetBlockData(w http.ResponseWriter, r *http.Request) {
-	api.EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -280,7 +272,6 @@ func (api *DataAPI) HandleGetBlockData(w http.ResponseWriter, r *http.Request) {
 
 // HandleGetRecentBlocks handles getting recent blocks with steganography data
 func (api *DataAPI) HandleGetRecentBlocks(w http.ResponseWriter, r *http.Request) {
-	api.EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -498,7 +489,6 @@ func (api *DataAPI) blockSummary(block *storage.BlockDataCache) map[string]inter
 // contracts_only=1 skips clean blocks and returns the next page of blocks that
 // contain a smart contract (or a stego detection the card counts as one).
 func (api *DataAPI) HandleGetBlockSummaries(w http.ResponseWriter, r *http.Request) {
-	api.EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -598,7 +588,6 @@ func (api *DataAPI) HandleGetBlockSummaries(w http.ResponseWriter, r *http.Reque
 
 // HandleGetSteganographyStats handles getting overall steganography statistics
 func (api *DataAPI) HandleGetSteganographyStats(w http.ResponseWriter, r *http.Request) {
-	api.EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -621,7 +610,6 @@ func (api *DataAPI) HandleGetSteganographyStats(w http.ResponseWriter, r *http.R
 
 // HandleRealtimeUpdates handles real-time updates via Server-Sent Events
 func (api *DataAPI) HandleRealtimeUpdates(w http.ResponseWriter, r *http.Request) {
-	api.EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -635,7 +623,6 @@ func (api *DataAPI) HandleRealtimeUpdates(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 
 	// Create a channel for this client
 	updates := make(chan *storage.RealtimeUpdate, 10)
@@ -662,7 +649,6 @@ func (api *DataAPI) HandleRealtimeUpdates(w http.ResponseWriter, r *http.Request
 
 // HandleScanBlockOnDemand handles on-demand block scanning
 func (api *DataAPI) HandleScanBlockOnDemand(w http.ResponseWriter, r *http.Request) {
-	api.EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -771,7 +757,6 @@ func (api *DataAPI) writeScanResult(w http.ResponseWriter, cached bool, startHei
 
 // HandleGetBlockImages handles getting images for a specific block with enhanced metadata
 func (api *DataAPI) HandleGetBlockImages(w http.ResponseWriter, r *http.Request) {
-	api.EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
@@ -878,7 +863,6 @@ func (api *DataAPI) HandleGetBlockImages(w http.ResponseWriter, r *http.Request)
 
 // HandleGetBlockInscriptionsPaginated returns inscriptions with pagination to keep UI lightweight.
 func (api *DataAPI) HandleGetBlockInscriptionsPaginated(w http.ResponseWriter, r *http.Request) {
-	api.EnableCORS(w, r)
 	if r.Method == "OPTIONS" {
 		return
 	}
