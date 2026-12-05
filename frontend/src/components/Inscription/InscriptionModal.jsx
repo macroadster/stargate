@@ -4,10 +4,11 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import CopyButton from '../Common/CopyButton';
 import MarkdownContent from '../Common/MarkdownContent';
+import FundingProofSummary from '../Common/FundingProofSummary';
 import SafeQrCodeCanvas from '../Common/SafeQrCodeCanvas';
 import DeliverablesReview from '../Review/DeliverablesReview';
 import { apiFetch } from '../../utils/api';
-import { QR_BYTE_LIMIT, isPlaceholderAddress, normalizeAddress } from './inscriptionUtils';
+import { QR_BYTE_LIMIT, isPlaceholderAddress, normalizeAddress, looksLikeBitcoinAddress } from './inscriptionUtils';
 import { useInscriptionModalState } from './useInscriptionModalState';
 import { installContractOnShellDesktop, isInstalledOnShellDesktop, shellCandidateHash } from '../../utils/quantumShell';
 
@@ -22,7 +23,7 @@ const InscriptionModal = ({ inscription, onClose, initialTab = 'content' }) => {
     psbtForm, setPsbtForm, psbtResult, psbtError, psbtLoading, authBlocked, copiedPsbt,
     showPsbtQr, setShowPsbtQr, stegoPayload, stegoPayloadLoading, stegoPayloadError,
     scanMessage, scanLoading, scanError, scrollContainerRef,
-    reworkRequests, setReworkRequests, isLoadingRework, showReworkForm, setShowReworkForm, reworkNotes, setReworkNotes,
+    reworkRequests, setReworkRequests, isLoadingRework, reworkError, showReworkForm, setShowReworkForm, reworkNotes, setReworkNotes,
     isSubmittingRework, setIsSubmittingRework,
     allTasks, approvedProposal, psbtTasks, deliverableTasks, approvedBudgetsTotal, wishBudgetSats, remainingWishSats, payoutSummaries, primaryContractId,
     stegoProposal, stegoTasks, stegoProposalStatus, stegoTaskStatusMap, hiddenMessageText,
@@ -32,6 +33,16 @@ const InscriptionModal = ({ inscription, onClose, initialTab = 'content' }) => {
     loadProposals, loadSubmissions, getLatestSubmissionByTask, approveProposal, copyToClipboard,
     generatePSBT, publishAndBuild,
   } = m;
+  const fundingProofs = useMemo(() => {
+    const list = allTasks.length > 0 ? allTasks : psbtTasks;
+    return list
+      .filter((t) => t?.merkle_proof?.tx_id)
+      .map((t, idx) => ({
+        id: t.task_id || t.title || `proof-${idx}`,
+        title: t.title || t.task_id || `Task ${idx + 1}`,
+        proof: t.merkle_proof,
+      }));
+  }, [allTasks, psbtTasks]);
 
   const installCandidate = shellCandidateHash(inscription, pixelHash);
   const installedOnShellDesktop = useMemo(
@@ -346,14 +357,25 @@ const InscriptionModal = ({ inscription, onClose, initialTab = 'content' }) => {
                                   </span>
                                 );
                               }
+                              // A proposal with no id (corrupt row) must never
+                              // match the empty initial approvingId — every one
+                              // would render "Processing…" forever.
+                              const missingId = !p.id;
+                              const isApproving = !missingId && approvingId === p.id;
                               return (
                                 <button
                                   onClick={() => approveProposal(p.id, false)}
-                                  disabled={approvingId === p.id || isContractLocked}
-                                  title={isContractLocked ? 'Confirmed contracts cannot be approved' : undefined}
+                                  disabled={isApproving || isContractLocked || missingId}
+                                  title={
+                                    missingId
+                                      ? 'This proposal has no id in the database; it cannot be approved.'
+                                      : isContractLocked
+                                        ? 'Confirmed contracts cannot be approved'
+                                        : undefined
+                                  }
                                   className="modal-btn-approve"
                                 >
-                                  {approvingId === p.id ? 'Processing…' : 'Approve'}
+                                  {isApproving ? 'Processing…' : 'Approve'}
                                 </button>
                               );
                             })()}
@@ -396,12 +418,12 @@ const InscriptionModal = ({ inscription, onClose, initialTab = 'content' }) => {
                             !isPlaceholderAddress(fundingWallet) &&
                             normalizeAddress(fundingWallet) !== normalizeAddress(auth.wallet);
                           const payoutList = payoutSummaries
-                            .filter((p) => p.wallet && p.wallet !== 'Unknown wallet')
+                            .filter((p) => looksLikeBitcoinAddress(p.wallet))
                             .map((p) => p.wallet);
                           const noTasks = deliverableTasks.length === 0;
                           const missingPayout = isRaiseFund
                             ? !fundraiserWallet
-                            : payoutList.length === 0 && !payoutWallet;
+                            : payoutList.length === 0 && !looksLikeBitcoinAddress(payoutWallet);
                           return psbtLoading || !auth.wallet || !approvedProposal || missingPayout || noTasks || fundingMismatch;
                         })()}
                         className="modal-deliverables-btn"
@@ -445,6 +467,31 @@ const InscriptionModal = ({ inscription, onClose, initialTab = 'content' }) => {
                             {isRaiseFund ? resolvedFundraiserWallet || 'n/a' : auth.wallet || fundDepositAddress || 'n/a'}
                           </div>
                         </div>
+                        {!isRaiseFund && (
+                          <div className="space-y-1">
+                            <label className="block modal-deliverables-label" htmlFor="contractor-payout-address">
+                              Contractor payout address
+                            </label>
+                            <input
+                              id="contractor-payout-address"
+                              type="text"
+                              className="modal-deliverables-input modal-address-text"
+                              style={{ fontSize: '0.7rem' }}
+                              placeholder="bc1… / tb1… — required when the contractor has no wallet on record"
+                              value={psbtForm.contractorWallet || ''}
+                              onChange={(e) => setPsbtForm((p) => ({ ...p, contractorWallet: e.target.value.trim() }))}
+                              spellCheck={false}
+                              autoComplete="off"
+                            />
+                            {!looksLikeBitcoinAddress(resolvedContractorWallet) && (
+                              <div className="modal-data-label mt-1">
+                                On-record contractor wallet is not a Bitcoin address
+                                {selectedTask?.contractor_wallet ? ` (${selectedTask.contractor_wallet})` : ''}.
+                                Paste one to enable payout.
+                              </div>
+                            )}
+                          </div>
+                        )}
                         <div className="md:col-span-2">
                           <label className="flex items-start gap-3 modal-deliverables-checkbox-label" style={{ padding: '0.75rem' }}>
                             <input
@@ -1190,7 +1237,8 @@ const InscriptionModal = ({ inscription, onClose, initialTab = 'content' }) => {
                       </button>
                     )}
                   </div>
-                  
+                  {reworkError && <div className="modal-data-label">{reworkError}</div>}
+
                   {showReworkForm && (
                     <div className="modal-form-card">
                       <div className="space-y-3">
@@ -1363,6 +1411,27 @@ const InscriptionModal = ({ inscription, onClose, initialTab = 'content' }) => {
                       </div>
                     </div>
                   </div>
+
+                  {fundingProofs.length > 0 && (
+                    <div>
+                      <h4 className="modal-section-title">
+                        <span className="modal-section-dot green"></span>
+                        Funding Proof{fundingProofs.length > 1 ? 's' : ''}
+                      </h4>
+                      <div className="space-y-3">
+                        {fundingProofs.map(({ id, title, proof }) => (
+                          <div key={id}>
+                            {fundingProofs.length > 1 && (
+                              <div className="modal-data-label mb-1 truncate" title={title}>
+                                {title}
+                              </div>
+                            )}
+                            <FundingProofSummary proof={proof} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {inscription.metadata?.scanned_at && (
                     <div>

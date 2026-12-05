@@ -30,6 +30,8 @@ BITCOIN_NETWORK=testnet4          # default
 
 Managed btcd is the default (`BTCD_MODE=managed`). Do not CONNECT random peers.
 
+`/sitemap.xml`, `/sitemap-index.xml` and `/robots.txt` are rendered per request using the origin clients used to reach the node: `X-Forwarded-Proto` / `X-Forwarded-Host` when behind a proxy or tunnel, otherwise `Host` plus TLS state. One binary can serve `starlight.local` and `https://starlight-ai.freemyip.com` with correct absolute URLs in those files; no build-time `SITE_URL` is required.
+
 ## Env you actually change
 
 ```bash

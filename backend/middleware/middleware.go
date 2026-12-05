@@ -15,27 +15,6 @@ import (
 	auth "stargate-backend/storage/auth"
 )
 
-// CORS middleware
-func CORS(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		origin := r.Header.Get("Origin")
-		if origin == "" {
-			origin = "*"
-		}
-		w.Header().Set("Access-Control-Allow-Origin", origin)
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH")
-		w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type, Content-Length, Accept-Encoding, Authorization, X-API-Key, X-Requested-With")
-		w.Header().Set("Access-Control-Allow-Credentials", "true")
-
-		if r.Method == "OPTIONS" {
-			w.WriteHeader(http.StatusOK)
-			return
-		}
-
-		next.ServeHTTP(w, r)
-	})
-}
-
 // Logging middleware
 func Logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -118,14 +97,11 @@ func SecurityHeaders(next http.Handler) http.Handler {
 		}
 
 		// Content Security Policy
-		// - connect-src 'self' prevents sending data to external domains
+		// - connect-src 'self' plus the trusted origin allowlist prevents
+		//   sending data to arbitrary external domains (never echoes Origin)
 		// - script-src 'self' 'unsafe-inline' 'unsafe-eval' (unsafe-eval is needed for wasm/sql.js)
 		// - worker-src 'self' blob: (needed for sql.js if used in a worker)
-		origin := r.Header.Get("Origin")
-		connectSrc := "connect-src 'self';"
-		if origin != "" && origin != "null" {
-			connectSrc = fmt.Sprintf("connect-src 'self' %s;", origin)
-		}
+		connectSrc := fmt.Sprintf("connect-src %s;", strings.Join(connectSrcList(), " "))
 
 		csp := fmt.Sprintf("default-src 'self'; "+
 			"script-src 'self' 'unsafe-inline' 'unsafe-eval'; "+
@@ -263,10 +239,6 @@ func (tw *timeoutTrackingWriter) Flush() {
 		f.Flush()
 	}
 }
-
-// ContentType middleware
-
-// Rate limiting middleware (simple implementation)
 
 // responseWriter wraps http.ResponseWriter to capture status code
 type responseWriter struct {

@@ -380,6 +380,7 @@ func (h *InscriptionHandler) HandleCreateInscription(w http.ResponseWriter, r *h
 		ImageBase64  string `json:"image_base64"`
 		Filename     string `json:"filename"`
 		SkipProposal bool   `json:"skip_proposal"`
+		CreatorSig  string `json:"creator_sig"`
 	}
 	if err := json.Unmarshal(bodyBytes, &payload); err != nil {
 		h.sendError(w, http.StatusBadRequest, "Invalid JSON")
@@ -550,7 +551,14 @@ func (h *InscriptionHandler) HandleCreateInscription(w http.ResponseWriter, r *h
 		log.Printf("DEBUG: Native stego path selected")
 		inscribeResult, err := stego.Inscribe(imgBytes, embeddedMessage, method)
 		if err != nil {
-			h.sendError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to embed steganography: %v", err))
+			// Cover too small for the payload: tell the caller what to fix
+			// instead of returning 500 with a misleading message.
+			switch {
+			case stego.IsImageTooSmall(err) || stego.IsSoftDecodeFailure(err):
+				h.sendError(w, http.StatusBadRequest, err.Error())
+			default:
+				h.sendError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to embed steganography: %v", err))
+			}
 			return
 		}
 		ingestionID = inscribeResult.ID
@@ -585,6 +593,21 @@ func (h *InscriptionHandler) HandleCreateInscription(w http.ResponseWriter, r *h
 	}
 	if strings.EqualFold(priceUnit, "sats") {
 		meta["budget_sats"] = parsePriceSats(price)
+	}
+
+	// Enrollment of creator_sig at create time is structurally impossible: the
+	// visible hash only exists after inscription, so an agent cannot produce a
+	// verifying signature at create time. The origin attests AFTER creation via
+	// POST /api/inscriptions/{id}/attest (ADR 0007). Any creator_sig supplied
+	// here is recorded verbatim only when it verifies (see below), but is never
+	// required and never used to reject a wish.
+	if strings.TrimSpace(payload.CreatorSig) != "" && creatorWallet != "" {
+		if err := scmiddleware.VerifyCreatorAttestation(creatorWallet, strings.TrimSpace(payload.CreatorSig), ingestionID); err == nil {
+			meta["creator_sig"] = strings.TrimSpace(payload.CreatorSig)
+			log.Printf("DEBUG: creator_sig attestation recorded for %s", ingestionID)
+		} else {
+			log.Printf("DEBUG: creator_sig attestation skipped (unverifiable) for %s: %v", ingestionID, err)
+		}
 	}
 
 	// Write stego image to uploads directory
@@ -772,13 +795,17 @@ func (h *InscriptionHandler) HandleCreatorAttest(w http.ResponseWriter, r *http.
 	}
 	if existing, ok := rec.Metadata["creator_wallet"].(string); ok {
 		if existing = strings.TrimSpace(existing); existing != "" && !strings.EqualFold(existing, wallet) {
-			h.sendError(w, http.StatusForbidden, "only the wish creator can attest this wish")
+			h.sendError(w, http.StatusForbidden, fmt.Sprintf(
+				"only the wish creator can attest this wish — this API key is bound to wallet %q but the wish was created by wallet %q. Sign the challenge nonce with the creator wallet to issue an API key, then try again",
+				wallet, existing))
 			return
 		}
 	}
 
 	if err := scmiddleware.VerifyCreatorAttestation(wallet, sig, visibleHash); err != nil {
-		h.sendError(w, http.StatusForbidden, "invalid creator signature")
+		h.sendError(w, http.StatusForbidden, fmt.Sprintf(
+			"invalid creator signature\nSTARLIGHT-WISH-V1\n%s\nSign that exact two-line message with the wallet your API key is bound to (%q), then try again",
+			visibleHash, wallet))
 		return
 	}
 

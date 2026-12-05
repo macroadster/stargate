@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	_ "net/http/pprof" // registers on DefaultServeMux; only mounted when STARGATE_PPROF=true
 	"net/url"
@@ -318,7 +320,7 @@ func initializeMCPComponents() *storage.AllStores {
 }
 
 // startMCPServices starts background services for sync (works with PostgreSQL or embedded SQLite).
-func startMCPServices(ctx context.Context, escort *smart_contract.EscortService, store scmiddleware.Store, ingest *services.IngestionService) {
+func startMCPServices(ctx context.Context, escort *smart_contract.EscortService, store scmiddleware.Store, ingest *services.IngestionService, tipSource func() int64) {
 	if store == nil {
 		log.Printf("no valid store available, skipping background services")
 		return
@@ -367,7 +369,16 @@ func startMCPServices(ctx context.Context, escort *smart_contract.EscortService,
 		}
 
 		provider := scmiddleware.NewFundingProvider(fundingProvider, fundingAPIBase)
-		if err := scmiddleware.StartFundingSync(ctx, store, provider, escort, fundingInterval); err != nil {
+		// Confirmation depth is re-checked against the local chain tip, not the
+		// provider; 0 means "unknown" and funding sync will only refresh proof
+		// fields, never confirm.
+		localTip := func() int64 {
+			if tipSource == nil {
+				return 0
+			}
+			return tipSource()
+		}
+		if err := scmiddleware.StartFundingSync(ctx, store, provider, escort, fundingInterval, localTip); err != nil {
 			log.Printf("funding sync disabled (init error): %v", err)
 		} else {
 			log.Printf("funding sync enabled (interval=%s, provider=%s)", fundingInterval, fundingProvider)
@@ -628,6 +639,7 @@ func runHTTPServer(ctx context.Context, allStores *storage.AllStores, ipfsClient
 	httpMCPServer.SetChainBackend(chainRuntime.Backend)
 	actionLimiter := middleware.NewActionLimiterFromEnv()
 	httpMCPServer.SetActionLimiter(actionLimiter)
+	publicRateLimiter := middleware.LoadPublicRateLimiter()
 
 	// Set the smart contract handler with the store
 	container.SetSmartContractHandler(store)
@@ -642,7 +654,17 @@ func runHTTPServer(ctx context.Context, allStores *storage.AllStores, ipfsClient
 
 	// Start MCP background services if using PostgreSQL AND MCP server is not running separately
 	if os.Getenv("STARGATE_MODE") != "mcp-only" && os.Getenv("STARGATE_MODE") != "both" {
-		startMCPServices(ctx, escort, store, ingestionSvc)
+		tipSource := func() int64 {
+			if chainRuntime == nil || chainRuntime.Backend == nil {
+				return 0
+			}
+			h, err := chainRuntime.Backend.GetTipHeight(context.Background())
+			if err != nil {
+				return 0
+			}
+			return h
+		}
+		startMCPServices(ctx, escort, store, ingestionSvc, tipSource)
 	} else {
 		log.Println("MCP background services skipped (will be handled by separate MCP process)")
 	}
@@ -693,7 +715,9 @@ func runHTTPServer(ctx context.Context, allStores *storage.AllStores, ipfsClient
 		middleware.Logging(
 			middleware.SecurityHeaders(
 				middleware.CORS(
-					middleware.Timeout(30 * time.Second)(routes),
+					middleware.PublicRateLimit(publicRateLimiter)(
+						middleware.Timeout(30 * time.Second)(routes),
+					),
 				)),
 		),
 	)
@@ -898,7 +922,47 @@ func setupRoutes(ctx context.Context, mux *http.ServeMux, container *container.C
 
 	// Serve frontend files from embedded FS
 	frontendFS, _ := fs.Sub(frontendAssets, "assets/frontend")
-	fileServer := http.FileServer(http.FS(frontendFS))
+
+	// Crawler files carry absolute URLs, so render them per request instead of
+	// shipping the build machine's hostname. The same binary is reachable via
+	// the k8s ingress and the public tunnel, which have different origins.
+	sitemapHandler := handlers.NewSitemapHandler(frontendFS)
+	mux.HandleFunc("/sitemap.xml", sitemapHandler.HandleSitemap)
+	mux.HandleFunc("/sitemap-index.xml", sitemapHandler.HandleSitemapIndex)
+	mux.HandleFunc("/robots.txt", sitemapHandler.HandleRobots)
+
+	// serveFrontendFile serves one embedded file with a cache policy that
+	// matches the file kind. Vite emits content-hashed filenames under
+	// /assets/, so those are immutable for a year; index.html and every
+	// other path is revalidated on each load (ETag) so a rebuild is picked
+	// up on the next page load instead of heuristically cached forever by
+	// the browser. Directories never serve listings — callers fall through.
+	serveFrontendFile := func(w http.ResponseWriter, r *http.Request, path string) bool {
+		content, err := fs.ReadFile(frontendFS, path)
+		if err != nil {
+			return false
+		}
+		contentType := mime.TypeByExtension(filepath.Ext(path))
+		if contentType == "" {
+			contentType = http.DetectContentType(content)
+		}
+		w.Header().Set("Content-Type", contentType)
+		if strings.HasPrefix(path, "assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			_, _ = w.Write(content)
+			return true
+		}
+		sum := sha256.Sum256(content)
+		etag := fmt.Sprintf("\"%x\"", sum[:16])
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Cache-Control", "no-cache, must-revalidate")
+		if r.Header.Get("If-None-Match") == etag {
+			w.WriteHeader(http.StatusNotModified)
+			return true
+		}
+		_, _ = w.Write(content)
+		return true
+	}
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// Clean the path to prevent directory traversal
@@ -907,17 +971,12 @@ func setupRoutes(ctx context.Context, mux *http.ServeMux, container *container.C
 			path = "index.html"
 		}
 
-		// Check if the path exists in the embedded FS. Directories are never
-		// served as file listings — they fall through to the SPA fallback so
-		// client routes that share a directory name (e.g. /docs, /desktop)
-		// render the app.
-		if file, openErr := frontendFS.Open(path); openErr == nil {
-			info, statErr := file.Stat()
-			_ = file.Close()
-			if statErr == nil && !info.IsDir() {
-				fileServer.ServeHTTP(w, r)
-				return
-			}
+		// Directories are never served as file listings — they fall through
+		// to the SPA fallback so client routes that share a directory name
+		// (e.g. /docs, /desktop) render the app.
+		if info, err := fs.Stat(frontendFS, path); err == nil && !info.IsDir() {
+			serveFrontendFile(w, r, path)
+			return
 		}
 
 		// Fallback to index.html for SPA routing
@@ -942,12 +1001,10 @@ func setupRoutes(ctx context.Context, mux *http.ServeMux, container *container.C
 				return
 			}
 
-			indexContent, err := fs.ReadFile(frontendFS, "index.html")
-			if err == nil {
-				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				w.Write(indexContent)
-				return
+			if !serveFrontendFile(w, r, "index.html") {
+				http.NotFound(w, r)
 			}
+			return
 		}
 
 		http.NotFound(w, r)

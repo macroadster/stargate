@@ -156,7 +156,6 @@ func filterSmartContractsForUI(contracts []bitcoin.SmartContractData) []bitcoin.
 
 // HandleContent routes content requests to raw or manifest responses.
 func (api *DataAPI) HandleContent(w http.ResponseWriter, r *http.Request) {
-	api.EnableCORS(w, r)
 	if r.Method == http.MethodOptions {
 		return
 	}
