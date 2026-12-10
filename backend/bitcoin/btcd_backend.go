@@ -93,6 +93,17 @@ func (b *BtcdBackend) rpc() (*rpcclient.Client, error) {
 	return b.client, nil
 }
 
+// PeerSnapshot returns the current peer set (getpeerinfo) for eclipse and
+// tip-hash-mismatch diagnostics. Read-only: never disconnects or bans peers.
+func (b *BtcdBackend) PeerSnapshot(ctx context.Context) ([]btcjson.GetPeerInfoResult, error) {
+	c, err := b.rpc()
+	if err != nil {
+		return nil, err
+	}
+	_ = ctx
+	return c.GetPeerInfo()
+}
+
 func (b *BtcdBackend) Ready(ctx context.Context) error {
 	c, err := b.rpc()
 	if err != nil {

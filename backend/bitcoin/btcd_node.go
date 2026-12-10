@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -714,6 +715,79 @@ func logSyncProgress(ctx context.Context, rt *ChainRuntime) {
 	}
 }
 
+// Peer-set churn tracking for eclipse / tip-hash-mismatch diagnostics.
+// lastPeerAddrs holds the peer addresses seen on the previous logSyncOnce
+// tick; logPeerSetChanges logs joins/leaves so the timeline around a
+// mismatch is visible in the stargate log. Read-only diagnostics only.
+var (
+	peerSetMu          sync.Mutex
+	lastPeerAddrs      = map[string]struct{}{}
+	lastMismatchDumpMu sync.Mutex
+	lastMismatchDump   time.Time
+)
+
+const mismatchPeerDumpInterval = 5 * time.Minute
+
+// logPeerSetChanges fetches the current btcd peer set and logs churn
+// (peers joined/left since the previous tick). When forceFull is true it
+// also dumps every peer (addr, subver, heights, inbound, time offset),
+// throttled to one dump per mismatchPeerDumpInterval so a sticky mismatch
+// does not spam the log every 30s.
+func logPeerSetChanges(backend ChainBackend, forceFull bool) {
+	b, ok := backend.(*BtcdBackend)
+	if !ok {
+		return // Esplora fallback has no peer set to track
+	}
+	peers, err := b.PeerSnapshot(context.Background())
+	if err != nil {
+		log.Printf("btcd peers: snapshot failed: %v", err)
+		return
+	}
+	cur := make(map[string]struct{}, len(peers))
+	addrs := make([]string, 0, len(peers))
+	for _, p := range peers {
+		cur[p.Addr] = struct{}{}
+		addrs = append(addrs, p.Addr)
+	}
+	sort.Strings(addrs)
+
+	peerSetMu.Lock()
+	var joined, left []string
+	for _, a := range addrs {
+		if _, seen := lastPeerAddrs[a]; !seen {
+			joined = append(joined, a)
+		}
+	}
+	for a := range lastPeerAddrs {
+		if _, still := cur[a]; !still {
+			left = append(left, a)
+		}
+	}
+	lastPeerAddrs = cur
+	peerSetMu.Unlock()
+
+	if len(joined) > 0 || len(left) > 0 || len(peers) == 0 {
+		log.Printf("btcd peers: count=%d joined=%v left=%v", len(peers), joined, left)
+	}
+
+	if forceFull {
+		lastMismatchDumpMu.Lock()
+		now := time.Now()
+		due := lastMismatchDump.IsZero() || now.Sub(lastMismatchDump) >= mismatchPeerDumpInterval
+		if due {
+			lastMismatchDump = now
+		}
+		lastMismatchDumpMu.Unlock()
+		if due {
+			log.Printf("btcd peers: MISMATCH SNAPSHOT count=%d (geo-locate these addrs)", len(peers))
+			for _, p := range peers {
+				log.Printf("btcd peers: FULL addr=%s subver=%s startH=%d curH=%d inbound=%v timeOffset=%ds ping=%.3fs bytesRecv=%d",
+					p.Addr, p.SubVer, p.StartingHeight, p.CurrentHeight, p.Inbound, p.TimeOffset, p.PingTime, p.BytesRecv)
+			}
+		}
+	}
+}
+
 func logSyncOnce(ctx context.Context, rt *ChainRuntime) {
 	if rt == nil || rt.Backend == nil {
 		return
@@ -727,6 +801,7 @@ func logSyncOnce(ctx context.Context, rt *ChainRuntime) {
 	log.Printf("btcd sync: blocks=%v headers=%v peers=%v ibd=%v progress=%v synced=%v",
 		st["blocks"], st["headers"], st["peers"], st["initial_block_download"],
 		st["verification_progress"], st["synced"])
+	logPeerSetChanges(backend, false)
 
 	// External tip lag + hash check (mempool.space / blockstream reference).
 	// Surfaces stuck nodes and same-height minority forks. Read-only:
@@ -768,6 +843,9 @@ func logSyncOnce(ctx context.Context, rt *ChainRuntime) {
 	if lag.HashMismatch {
 		log.Printf("btcd sync: TIP HASH MISMATCH at height %d local=%s explorer=%s — settlement blocked (possible eclipse / minority fork)",
 			lag.CompareHeight, lag.LocalTipHash, lag.ExternalTipHash)
+		// Capture the peer set at mismatch time (throttled) so the peers
+		// that may be feeding the minority fork are identifiable.
+		logPeerSetChanges(backend, true)
 		// Do not restart btcd: a restart does not fix an eclipse.
 		return
 	}
