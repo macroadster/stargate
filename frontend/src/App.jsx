@@ -171,20 +171,20 @@ export function MainContent() {
     updateRailFades();
   }, [blocks, updateRailFades]);
 
-  // The pending tip is the future block at the head of the chain. On a
-  // confirmed block's page the hero presents that block, so the rail carries
-  // the pending tip as the future-block card — the entry point back to Open
-  // Contracts (the stargate-4sml hero link proved unintuitive: future content
-  // shown as a link inside the current block). On /pending the hero already
-  // presents the pending tip, so the rail leaves it out to avoid showing the
-  // same block twice (stargate-620j).
+  // The pending tip is the future block at the head of the chain: the rail's
+  // first card on every page, selected or not, signed-in or contracts-only —
+  // the entry point back to Open Contracts. It must never vanish from the
+  // list when selected: the stargate-620j "show it once" filter dropped it
+  // the moment isPendingView flipped, and the stargate-4sml hero link proved
+  // unintuitive. The hero below presents the pending tip's Open Contracts
+  // view; the rail card and the hero are different presentations of the same
+  // block, which is the point.
   const isPendingView =
     selectedBlock?.isFuture ||
     blocks.some((block) => block.isFuture && block.height === selectedBlock?.height);
-  const railBlocks = (hideCleanBlocks
-    ? blocks.filter(blockHasSmartContract)
-    : blocks
-  ).filter((block) => !block.isFuture || !isPendingView);
+  const railBlocks = hideCleanBlocks
+    ? blocks.filter((block) => block.isFuture || blockHasSmartContract(block))
+    : blocks;
   const contractBlockCount = blocks.filter(blockHasSmartContract).length;
 
   // A contracts-only page can be shorter than the rail. Keep asking for the

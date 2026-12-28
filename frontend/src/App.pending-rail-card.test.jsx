@@ -2,17 +2,16 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Composition test for the stargate-4sml revert: the pending tip must be
-// reachable as a future block in the history rail, not as a link inside the
-// current block. On a confirmed-block page the rail carries the "Pending
-// Block" card — the way back to Open Contracts — and clicking it selects the
-// tip and navigates to /pending. On /pending the rail leaves the tip out so
-// the hero remains its single presentation (stargate-620j dedup).
+// Composition test for the stargate-4sml revert: the pending tip is the
+// future block at the head of the history rail on every page — selected or
+// not. Clicking it selects the tip and navigates to /pending, where the hero
+// presents Open Contracts while the rail card stays in the list (the
+// stargate-620j filter that dropped it on the pending view made the future
+// block disappear when selected).
 
-// The rail card lives in the default signed-in view (hideCleanBlocks=false).
-// With apiKey='' the app flips to contracts-only mode, where
-// blockHasSmartContract skips the isFuture tip and the card never renders —
-// so sign in for this test.
+// This test signs in (hideCleanBlocks=false). Contracts-only mode keeps the
+// pending tip too (block.isFuture || blockHasSmartContract) — that composition
+// is covered by App.contracts-only-pending.test.jsx.
 vi.mock('./context/AuthContext', () => ({
   AuthProvider: ({ children }) => children,
   useAuth: () => ({ auth: { apiKey: 'test-key', wallet: '', email: '' }, signOut: () => {} }),
@@ -155,17 +154,19 @@ describe('pending-tip rail card (stargate-4sml revert)', () => {
     expect(mocks.navigateSpy).toHaveBeenCalledWith('/pending');
   });
 
-  it('leaves the pending tip out of the rail on the pending view', () => {
+  it('keeps the pending tip in the rail on the pending view', () => {
     mocks.heightParam = undefined;
     mocks.pathname = '/pending';
     mocks.selectedBlock = mocks.pendingTip;
     render(<MainContent />);
 
-    // The hero is the pending tip's single presentation and still leads
-    // into Open Contracts.
-    expect(screen.getByText('Block 168881')).toBeInTheDocument();
+    // The hero presents Open Contracts…
     expect(screen.getByTestId('open-contracts-view')).toBeInTheDocument();
-    // The rail carries real blocks only — no pending card (stargate-620j).
-    expect(screen.queryByText('Pending Block')).not.toBeInTheDocument();
+    // …and the rail still carries the pending tip: selecting a future block
+    // must not remove it from the list (the stargate-620j filter made the
+    // future block disappear when selected).
+    expect(screen.getByText('Pending Block')).toBeInTheDocument();
+    // "Block 168881" appears twice — the hero header and the rail card.
+    expect(screen.getAllByText('Block 168881')).toHaveLength(2);
   });
 });

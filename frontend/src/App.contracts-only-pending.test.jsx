@@ -2,9 +2,12 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-// Homepage composition test for stargate-620j: the pending tip must appear
-// exactly once — as the large hero section that leads into Open Contracts —
-// and must not also appear as the first card of the history rail.
+// Composition test for the stargate-620j reversal: signed-out viewers run in
+// contracts-only mode (hideCleanBlocks=true). The pending tip is not a
+// smart-contract block, but it is the head of the chain — it must stay in the
+// rail (block.isFuture || blockHasSmartContract), next to the hero's Open
+// Contracts presentation. The old "show the pending tip once" filter made
+// the future block disappear from the list when selected.
 
 vi.mock('./context/AuthContext', () => ({
   AuthProvider: ({ children }) => children,
@@ -90,17 +93,18 @@ vi.mock('./components/Block/OpenContractsView', () => ({
 
 import { MainContent } from './App';
 
-describe('homepage pending-block dedup (stargate-620j)', () => {
-  it('shows the pending tip once, in the hero rather than the history rail', () => {
+describe('contracts-only rail keeps the pending tip (stargate-620j reversal)', () => {
+  it('shows the pending tip in the rail for signed-out viewers', () => {
     render(<MainContent />);
 
-    // The hero is the pending tip's single presentation and still leads
-    // into Open Contracts.
-    expect(screen.getAllByText('Block 168881')).toHaveLength(1);
+    // The hero presents Open Contracts…
     expect(screen.getByTestId('open-contracts-view')).toBeInTheDocument();
-
-    // The history rail carries real blocks only — no pending card.
-    expect(screen.queryByText('Pending Block')).not.toBeInTheDocument();
+    // …and the rail carries the pending tip even in contracts-only mode:
+    // it is not a smart-contract block, but it is the head of the chain.
+    expect(screen.getByText('Pending Block')).toBeInTheDocument();
+    // "Block 168881" appears twice — the hero header and the rail card.
+    expect(screen.getAllByText('Block 168881')).toHaveLength(2);
+    // Contract blocks still render alongside it.
     expect(screen.getByText('Block 168880')).toBeInTheDocument();
   });
 });
