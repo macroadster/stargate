@@ -89,7 +89,8 @@ const formatTimeAgo = (timestamp) => {
   }
 };
 
-function MainContent() {
+// Exported for the homepage composition tests (stargate-620j).
+export function MainContent() {
   const { height, wishId, contractId, proposalId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -169,9 +170,15 @@ function MainContent() {
     updateRailFades();
   }, [blocks, updateRailFades]);
 
-  const visibleBlocks = hideCleanBlocks
-    ? blocks.filter((block) => block.isFuture || blockHasSmartContract(block))
-    : blocks;
+  // Eligible rail blocks: contracts-only mode keeps smart-contract blocks
+  // (blockHasSmartContract already skips the pending tip). The pending tip
+  // itself is presented once, in the large hero section below — the section
+  // that leads into Open Contracts. Keeping it as the first card of the
+  // history rail showed the same block twice (stargate-620j).
+  const railBlocks = (hideCleanBlocks
+    ? blocks.filter(blockHasSmartContract)
+    : blocks
+  ).filter((block) => !block.isFuture);
   const contractBlockCount = blocks.filter(blockHasSmartContract).length;
 
   // A contracts-only page can be shorter than the rail. Keep asking for the
@@ -858,7 +865,7 @@ function MainContent() {
             }
           }}
         >
-          {visibleBlocks.map((block, index) => (
+          {railBlocks.map((block, index) => (
             <BlockCard
               key={`${block.height}-${index}`}
               block={block}
