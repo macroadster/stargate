@@ -18,6 +18,7 @@ const ContractsPage = lazy(() => import('./pages/ContractsPage'));
 const DesktopPage = lazy(() => import('./pages/DesktopPage'));
 const McpDocsPage = lazy(() => import('./pages/McpDocsPage'));
 const DocsPage = lazy(() => import('./pages/DocsPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 // lucide-react 1 dropped brand marks. These strokes match the previous icons.
 function BrandIcon({ className, children }) {
@@ -1414,8 +1415,9 @@ export default function App() {
             <Route path="/contract/:contractId" element={<MainContent />} />
             <Route path="/proposal/:proposalId" element={<MainContent />} />
 
-            {/* Fallback */}
-            <Route path="*" element={<MainContent />} />
+            {/* Fallback — unknown routes get a real 404 view instead of
+                silently rendering the home block view (stargate-c1gx). */}
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
       </ThemeProvider>

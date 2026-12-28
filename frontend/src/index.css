@@ -261,6 +261,100 @@ html[data-theme="dark"] .dropdown-menu {
     padding-bottom: 2.5rem; /* ~pb-10 */
 }
 
+/*
+ * 404 view for unknown routes (stargate-c1gx). Scoped like .page-discover /
+ * .auth-shell so it does not depend on the hand-rolled utility subset.
+ */
+.page-404 .not-found-shell {
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 3rem 1.5rem 5rem;
+    text-align: center;
+}
+
+.page-404 .not-found-code {
+    font-family: var(--q-font-mono, ui-monospace, monospace);
+    font-size: 6rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    margin: 0.75rem 0 0.5rem;
+    color: var(--q-color-starlight-blue, #5ce1ff);
+    text-shadow: 0 0 24px color-mix(in srgb, var(--q-color-starlight-blue, #5ce1ff) 35%, transparent);
+}
+
+.page-404 .not-found-path {
+    font-family: var(--q-font-mono, ui-monospace, monospace);
+    font-size: 0.875rem;
+    color: var(--q-text-muted, #64748b);
+    overflow-wrap: anywhere;
+    margin-bottom: 1rem;
+}
+
+.page-404 .not-found-copy {
+    font-size: 0.875rem;
+    color: var(--q-text-muted, #64748b);
+    margin-bottom: 2rem;
+}
+
+.page-404 .not-found-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.page-404 .not-found-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.625rem 1.25rem;
+    border-radius: 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--q-color-starlight-blue, #5ce1ff) 35%, transparent);
+    background: transparent;
+    color: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.page-404 .not-found-btn:hover {
+    background: color-mix(in srgb, var(--q-color-starlight-blue, #5ce1ff) 12%, transparent);
+}
+
+.page-404 .not-found-btn:active {
+    transform: scale(0.97);
+}
+
+.page-404 .not-found-btn-primary {
+    background: color-mix(in srgb, var(--q-color-starlight-blue, #5ce1ff) 18%, transparent);
+    border-color: var(--q-color-starlight-blue, #5ce1ff);
+}
+
+@media (prefers-color-scheme: light) {
+    html:not([data-theme="dark"]) .page-404 .not-found-code {
+        color: #0e7490;
+        text-shadow: none;
+    }
+    html:not([data-theme="dark"]) .page-404 .not-found-path,
+    html:not([data-theme="dark"]) .page-404 .not-found-copy {
+        color: #475569;
+    }
+}
+
+html[data-theme="light"] .page-404 .not-found-code {
+    color: #0e7490;
+    text-shadow: none;
+}
+
+html[data-theme="light"] .page-404 .not-found-path,
+html[data-theme="light"] .page-404 .not-found-copy {
+    color: #475569;
+}
+
 /* Modal backdrop — must sit above .nav-glass (z-index: 1000 in quantumcss) */
 .modal-backdrop-overlay {
     position: fixed;
