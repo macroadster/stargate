@@ -207,7 +207,10 @@ const BlockCard = ({ block, onClick, isSelected, hideImages = true }) => {
           })()}
         </div>
         
-        <div className="mt-4">
+        {/* The rail sets whitespace-nowrap on the row; reset it here so
+            captions wrap inside the fixed card width instead of clipping
+            mid-word at the card edge (stargate-092e). */}
+        <div className="mt-4 whitespace-normal break-words">
           <div className={`font-bold text-lg mb-1 ${block.isFuture ? 'text-warning' : 'text-primary'}`}>
             Block {block.height}
           </div>
@@ -219,7 +222,7 @@ const BlockCard = ({ block, onClick, isSelected, hideImages = true }) => {
             <div>{formatTimeAgo(block.timestamp)}</div>
             <div>{`${txCount} transaction${txCount === 1 ? '' : 's'}`}</div>
           </div>
-          <div className="flex items-center justify-center gap-2 mb-2 text-xs">
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-2 text-xs">
             {smartContractCount > 0 ? (
               <span className="badge badge-primary">
                 {smartContractCount} smart contract{smartContractCount === 1 ? '' : 's'}

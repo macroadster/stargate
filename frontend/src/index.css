@@ -1130,9 +1130,63 @@ html[data-theme="light"] .nav-menu-mobile .mt-6.pt-6 {
     border-radius: 2px;
 }
 
-/* Hide scrollbar for block scroll container */
+/* Thin visible scrollbar for the block rail (stargate-092e). The row is a
+   horizontal scroller with infinite loading in both directions; the previous
+   hidden scrollbar (scrollbarWidth:none) left desktop users with no cue that
+   content continues off-screen. */
+#block-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 212, 255, 0.45) rgba(255, 255, 255, 0.05);
+}
+
 #block-scroll::-webkit-scrollbar {
-    display: none;
+    height: 8px;
+}
+
+#block-scroll::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 4px;
+}
+
+#block-scroll::-webkit-scrollbar-thumb {
+    background: rgba(0, 212, 255, 0.45);
+    border-radius: 4px;
+}
+
+#block-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 212, 255, 0.7);
+}
+
+/* Edge fades for the block rail (stargate-092e): an always-rendered cue
+   that the horizontal row continues past the visible edge, complementing
+   the scrollbar on setups where scrollbars are overlay (hidden at rest).
+   Colors mirror .bg-app-main per theme. */
+.block-rail-fade {
+    background: linear-gradient(to right, #e2e8f0 0%, rgba(226, 232, 240, 0) 100%);
+}
+
+.block-rail-fade-right {
+    background: linear-gradient(to left, #e2e8f0 0%, rgba(226, 232, 240, 0) 100%);
+}
+
+html[data-theme="dark"] .block-rail-fade,
+html.dark .block-rail-fade {
+    background: linear-gradient(to right, #1e293b 0%, rgba(30, 41, 59, 0) 100%);
+}
+
+html[data-theme="dark"] .block-rail-fade-right,
+html.dark .block-rail-fade-right {
+    background: linear-gradient(to left, #1e293b 0%, rgba(30, 41, 59, 0) 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) .block-rail-fade {
+        background: linear-gradient(to right, #1e293b 0%, rgba(30, 41, 59, 0) 100%);
+    }
+
+    html:not([data-theme="light"]) .block-rail-fade-right {
+        background: linear-gradient(to left, #1e293b 0%, rgba(30, 41, 59, 0) 100%);
+    }
 }
 
 .dragging {
@@ -7523,6 +7577,13 @@ html[data-theme="dark"] .dark\:border-gray-600 { border-color: #475569 !importan
 .w-40 .card .badge {
     letter-spacing: normal;
     padding-inline: 0.5rem;
+    /* 12px uppercase chips like "NO INSCRIPTIONS" still overflow the 124px
+       content width; 10px fits, and wrapping guards any longer text
+       (stargate-092e). */
+    font-size: 0.625rem;
+    line-height: 1.3;
+    white-space: normal;
+    text-align: center;
 }
 
 /* ================================================================
@@ -7549,6 +7610,13 @@ html[data-theme="dark"] .dark\:border-gray-600 { border-color: #475569 !importan
 /* Layout: whitespace-nowrap, shrink-0 missing */
 .whitespace-nowrap { white-space: nowrap; }
 .shrink-0 { flex-shrink: 0; }
+
+/* Layout: whitespace-normal, break-words, flex-wrap missing — block-card
+   captions wrap inside the fixed card width instead of clipping mid-word,
+   and two badges can stack instead of overflowing the card (stargate-092e). */
+.whitespace-normal { white-space: normal; }
+.break-words { overflow-wrap: break-word; }
+.flex-wrap { flex-wrap: wrap; }
 
 /* Typography helpers used on auth + elsewhere */
 .font-mono {

@@ -67,3 +67,31 @@ describe('BlockCard hide-images thumbnails', () => {
     expect(screen.getByRole('img')).toHaveAttribute('src', '/content/abc?witness=0');
   });
 });
+
+describe('BlockCard captions', () => {
+  it('lets long captions wrap inside the card instead of clipping mid-word', () => {
+    render(
+      <BlockCard
+        block={{ ...baseBlock, smart_contract_count: 2 }}
+        onClick={() => {}}
+      />
+    );
+    const caption = screen.getByText('Smart contracts detected');
+    // The rail sets whitespace-nowrap on the row; the caption wrapper must
+    // reset it so the text wraps within the fixed card width.
+    expect(caption.parentElement).toHaveClass('whitespace-normal');
+    expect(caption.parentElement).toHaveClass('break-words');
+  });
+
+  it('renders the smart-contract badge text for contract blocks', () => {
+    render(
+      <BlockCard
+        block={{ ...baseBlock, smart_contract_count: 1, has_images: false }}
+        onClick={() => {}}
+      />
+    );
+    expect(screen.getByText('Smart contracts detected')).toBeInTheDocument();
+    // Stat line and badge both render the count.
+    expect(screen.getAllByText('1 smart contract')).toHaveLength(2);
+  });
+});

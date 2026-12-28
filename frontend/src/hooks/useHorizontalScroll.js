@@ -58,6 +58,10 @@ export const useHorizontalScroll = () => {
 
       const onMouseDown = (e) => {
         stopAnimation(); // Stop any ongoing animation
+        // A press inside the bottom scrollbar strip belongs to native
+        // scrollbar dragging; drag-to-scroll would fight it (stargate-092e).
+        const rect = el.getBoundingClientRect();
+        if (e.clientY >= rect.top + el.clientHeight) return;
         isDown.current = true;
         el.classList.add('active');
         initialPageX.current = e.pageX;

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState, useEffect, useRef } from 'react';
+import { Suspense, lazy, useState, useEffect, useRef, useCallback } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { Routes, Route, useParams, useNavigate, useLocation } from 'react-router-dom';
 
@@ -121,6 +121,20 @@ function MainContent() {
   const { elRef: scrollRef, isDragging } = useHorizontalScroll();
   const prevBlocksLengthRef = useRef(0);
   const contractPageLoadsRef = useRef(0);
+  const railFadeLeftRef = useRef(null);
+  const railFadeRightRef = useRef(null);
+
+  // Edge fades follow the scroll position: hidden while an edge is reached,
+  // visible whenever content continues past it (stargate-092e).
+  const updateRailFades = useCallback(() => {
+    const el = scrollRef.current;
+    const left = railFadeLeftRef.current;
+    const right = railFadeRightRef.current;
+    if (!el || !left || !right) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    left.style.opacity = el.scrollLeft > 24 ? '1' : '0';
+    right.style.opacity = el.scrollLeft < maxScroll - 24 ? '1' : '0';
+  }, [scrollRef]);
 
   const {
     blocks,
@@ -149,6 +163,11 @@ function MainContent() {
     }
     prevBlocksLengthRef.current = blocks.length;
   }, [blocks, scrollRef]);
+
+  // Re-evaluate the rail edge fades whenever the block list changes.
+  useEffect(() => {
+    updateRailFades();
+  }, [blocks, updateRailFades]);
 
   const visibleBlocks = hideCleanBlocks
     ? blocks.filter((block) => block.isFuture || blockHasSmartContract(block))
@@ -821,13 +840,14 @@ function MainContent() {
       />
 
       <div style={{ minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ position: 'relative' }}>
         <div
           id="block-scroll"
           ref={scrollRef}
           className="flex gap-4 overflow-x-auto whitespace-nowrap py-6 px-6 border-b border-white/5"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           onScroll={(e) => {
             const el = e.currentTarget;
+            updateRailFades();
             // Load older blocks when scrolling right to the end
             if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 80) {
               loadMoreBlocks();
@@ -854,6 +874,42 @@ function MainContent() {
                 : 'No blocks with smart contracts yet.'}
             </div>
           )}
+        </div>
+        {/* Edge fades: scroll-position-driven cue that the rail continues
+            past the visible edge (stargate-092e). Inline styles keep the
+            positioning independent of the hand-rolled utility set. */}
+        <div
+          ref={railFadeLeftRef}
+          aria-hidden="true"
+          className="block-rail-fade"
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: '3rem',
+            zIndex: 10,
+            opacity: 0,
+            transition: 'opacity 200ms ease',
+            pointerEvents: 'none',
+          }}
+        />
+        <div
+          ref={railFadeRightRef}
+          aria-hidden="true"
+          className="block-rail-fade-right"
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            right: 0,
+            width: '3rem',
+            zIndex: 10,
+            opacity: 1,
+            transition: 'opacity 200ms ease',
+            pointerEvents: 'none',
+          }}
+        />
         </div>
 
         <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-12 py-8 block-page-content" style={{ flex: 1, minWidth: 0, maxWidth: '100%', overflowX: 'hidden' }}>
