@@ -182,6 +182,17 @@ export function MainContent() {
   ).filter((block) => !block.isFuture);
   const contractBlockCount = blocks.filter(blockHasSmartContract).length;
 
+  // The pending tip's single presentation is the hero below. A confirmed
+  // block's hero offers a way back to the pending tip's Open Contracts
+  // view — the pending rail card used to provide that entry point, and
+  // stargate-620j removed the card (not the need). Selecting the pending
+  // tip first and navigating through the normal click path keeps the
+  // route-sync effect from bouncing the view back to /block/:height.
+  const pendingTip = blocks.find((block) => block.isFuture);
+  const isPendingView =
+    selectedBlock?.isFuture ||
+    blocks.some((block) => block.isFuture && block.height === selectedBlock?.height);
+
   // A contracts-only page can be shorter than the rail. Keep asking for the
   // next page of contract blocks until the scroller has something to drag.
   useEffect(() => {
@@ -1264,9 +1275,19 @@ export function MainContent() {
                 <div className="text-secondary text-sm mt-2">
                   {new Date(selectedBlock.timestamp * 1000).toLocaleString()} ({formatTimeAgo(selectedBlock.timestamp)})
                 </div>
+                {!isPendingView && pendingTip && (
+                  <button
+                    type="button"
+                    onClick={() => handleBlockSelect(pendingTip)}
+                    className="inline-flex items-center gap-1 mt-4 text-sm font-semibold text-secondary cursor-pointer bg-transparent border-none p-0 hover:text-starlight-blue"
+                  >
+                    <span aria-hidden="true">&#8592;</span>
+                    Open Contracts
+                  </button>
+                )}
               </div>
 
-              {(selectedBlock.isFuture || blocks.some(b => b.isFuture && b.height === selectedBlock.height)) ? (
+              {isPendingView ? (
                 <OpenContractsView
                   setSelectedInscription={setSelectedInscription}
                   refreshKey={pendingRefreshKey}
